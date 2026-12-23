@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Pulse Lock — zero-clutter neon one-tap orbital timing arcade game." />
+  <title>PULSE LOCK</title>
+
+  <!-- Inline SVG App Icon & Web App Manifest Data URI (100% self-contained, GitHub Pages "./" safe) -->
+  <link id="app-icon" rel="icon" type="image/svg+xml" href="" />
+  <link id="apple-icon" rel="apple-touch-icon" href="" />
+  <link id="app-manifest" rel="manifest" href="" />
+
+  <style>
+    :root {
+      --bg-void: #03050b;
+      --bg-deep: #05070f;
+      --bg-navy: #0a1124;
+      --cyan: #00f0ff;
+      --cyan-soft: #5cf6ff;
+      --magenta: #ff2e97;
+      --magenta-bright: #ff79be;
+      --emerald: #28f5a6;
+      --amber: #ffb020;
+      --danger: #ff3b5c;
+      --glass: rgba(10, 16, 32, 0.72);
+      --glass-elevated: rgba(13, 22, 44, 0.9);
+      --border-cyan: rgba(0, 240, 255, 0.25);
+      --text-primary: #f3f8ff;
+      --text-secondary: #9eb0cc;
+      --text-muted: #6b7d9a;
+      --font-display: "Eurostile", "Bank Gothic", "Orbitron", "Segoe UI", "Roboto", system-ui, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* Overlay Layer */
+    .overlay-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding:
+        calc(14px + var(--safe-top))
+        calc(16px + var(--safe-right))
+        calc(22px + var(--safe-bottom))
+        calc(16px + var(--safe-left));
+      z-index: 10;
+    }
+
+    /* Sound Toggle Button (top right) */
+    .sound-btn {
+      position: fixed;
+      top: calc(14px + var(--safe-top));
+      right: calc(16px + var(--safe-right));
+      z-index: 30;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--border-cyan);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--cyan-soft);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.14s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .sound-btn:hover {
+      border-color: rgba(0, 240, 255, 0.55);
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.25);
+    }
+    .sound-btn:active {
+      transform: scale(0.92);
+    }
+    .sound-btn.muted {
+      color: var(--text-secondary);
+      border-color: rgba(158, 176, 204, 0.3);
+    }
+    .sound-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    /* Minimal Top Gameplay HUD */
+    .hud-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 56px 0;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .hud-top.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hud-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.36em;
+      color: rgba(92, 246, 255, 0.78);
+    }
+
+    .hud-score {
+      font-size: clamp(24px, 5vw, 32px);
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      color: var(--text-primary);
+      text-shadow: 0 0 18px rgba(0, 240, 255, 0.45);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      line-height: 1.15;
+    }
+    .hud-score.bump {
+      transform: scale(1.18);
+    }
+
+    .hud-best {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      color: var(--text-secondary);
+      transition: color 0.2s ease;
+    }
+    .hud-best.new-best {
+      color: var(--magenta-bright);
+    }
+
+    .stage-pill {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border-cyan);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: var(--cyan-soft);
+      white-space: nowrap;
+    }
+
+    .stage-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .stage-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(107, 125, 154, 0.35);
+      transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .stage-dot.filled {
+      width: 6px;
+      height: 6px;
+      background: var(--magenta);
+      box-shadow: 0 0 8px rgba(255, 46, 151, 0.8);
+    }
+
+    /* Bottom Tap Hint */
+    .tap-hint {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      color: rgba(243, 248, 255, 0.8);
+      text-align: center;
+      padding-bottom: 10px;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+      animation: hintPulse 2.1s ease-in-out infinite;
+    }
+    .tap-hint.visible {
+      opacity: 1;
+    }
+
+    @keyframes hintPulse {
+      0%, 100% { filter: brightness(0.65); }
+      50% { filter: brightness(1.25); }
+    }
+
+    /* Lobby Screen */
+    .lobby-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding:
+        calc(54px + var(--safe-top))
+        calc(24px + var(--safe-right))
+        calc(46px + var(--safe-bottom))
+        calc(24px + var(--safe-left));
+      pointer-events: none;
+      transition: opacity 0.26s ease, transform 0.26s ease;
+    }
+    .lobby-screen.hidden {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    .lobby-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .lobby-title {
+      font-size: clamp(34px, 8.5vw, 52px);
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: #ffffff;
+      text-shadow:
+        0 0 18px rgba(0, 240, 255, 0.85),
+        0 0 42px rgba(0, 240, 255, 0.38);
+      line-height: 1.05;
+    }
+
+    .lobby-best {
+      display: inline-flex;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border-cyan);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: var(--cyan-soft);
+    }
+
+    /* Glowing Arcade Buttons */
+    .neon-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 214px;
+      height: 58px;
+      padding: 0 32px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      cursor: pointer;
+      transition: transform 0.14s ease, filter 0.18s ease, box-shadow 0.2s ease;
+    }
+    .neon-btn svg {
+      width: 21px;
+      height: 21px;
+    }
+    .neon-btn:active {
+      transform: scale(0.95);
+    }
+    .neon-btn.magenta {
+      background: linear-gradient(90deg, #ff2e97, #ff54ac);
+      color: #ffffff;
+      box-shadow: 0 0 26px rgba(255, 46, 151, 0.65), 0 8px 24px rgba(0, 0, 0, 0.45);
+      animation: btnGlow 2.4s ease-in-out infinite;
+    }
+    .neon-btn.magenta:hover {
+      filter: brightness(1.08);
+    }
+    .neon-btn.cyan {
+      width: 100%;
+      background: linear-gradient(90deg, #00f0ff, #00c4ff);
+      color: #05070f;
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.52), 0 8px 22px rgba(0, 0, 0, 0.4);
+    }
+    .neon-btn.cyan:hover {
+      filter: brightness(1.08);
+    }
+
+    @keyframes btnGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(255, 46, 151, 0.52), 0 8px 24px rgba(0, 0, 0, 0.45); }
+      50% { box-shadow: 0 0 36px rgba(255, 46, 151, 0.92), 0 8px 24px rgba(0, 0, 0, 0.45); }
+    }
+
+    /* Game Over Glassmorphic Card */
+    .gameover-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+    .gameover-backdrop.visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .gameover-card {
+      width: min(320px, 88vw);
+      padding: 26px 24px;
+      border-radius: 28px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(13, 22, 44, 0.92), rgba(5, 7, 15, 0.96));
+      border: 1px solid rgba(0, 240, 255, 0.42);
+      box-shadow:
+        0 0 0 1px rgba(255, 46, 151, 0.22) inset,
+        0 20px 60px rgba(0, 0, 0, 0.72),
+        0 0 42px rgba(0, 240, 255, 0.16);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transform: scale(0.88);
+      transition: transform 0.28s cubic-bezier(0.22, 1.28, 0.36, 1);
+    }
+    .gameover-backdrop.visible .gameover-card {
+      transform: scale(1);
+    }
+
+    .go-heading {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.26em;
+      color: var(--danger);
+    }
+
+    .new-best-badge {
+      display: none;
+      margin: 10px auto 0;
+      padding: 5px 14px;
+      width: fit-content;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(255, 46, 151, 0.28), rgba(0, 240, 255, 0.22));
+      border: 1px solid rgba(255, 121, 190, 0.85);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--magenta-bright);
+    }
+    .new-best-badge.visible {
+      display: inline-flex;
+    }
+
+    .go-score-label {
+      margin-top: 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.24em;
+      color: var(--text-muted);
+    }
+
+    .go-score {
+      margin-top: 2px;
+      font-size: 48px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(0, 240, 255, 0.55);
+      line-height: 1.08;
+    }
+
+    .go-best {
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--cyan-soft);
+    }
+
+    .go-stats {
+      margin: 18px 0 22px;
+      padding: 12px 8px;
+      border-radius: 16px;
+      background: rgba(3, 5, 11, 0.62);
+      border: 1px solid rgba(0, 240, 255, 0.16);
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr 1px 1fr;
+      align-items: center;
+    }
+    .go-divider {
+      width: 1px;
+      height: 26px;
+      background: rgba(0, 240, 255, 0.22);
+    }
+    .go-stat-val {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    .go-stat-val.cyan { color: var(--cyan-soft); }
+    .go-stat-val.emerald { color: var(--emerald); }
+    .go-stat-val.magenta { color: var(--magenta-bright); }
+    .go-stat-lbl {
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      color: var(--text-muted);
+    }
+    .hidden-force {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Pulse Lock orbital game canvas"></canvas>
+
+    <!-- Single Sound Toggle Button (top right across all screens) -->
+    <button id="sound-btn" class="sound-btn" type="button" aria-label="Mute sound effects">
+      <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <svg id="icon-sound-off" class="hidden-force" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="23" y1="9" x2="17" y2="15"></line>
+        <line x1="17" y1="9" x2="23" y2="15"></line>
+      </svg>
+    </button>
+
+    <!-- Gameplay HUD -->
+    <div class="overlay-layer">
+      <header id="hud-top" class="hud-top">
+        <div class="hud-title">PULSE LOCK</div>
+        <div id="hud-score" class="hud-score">SCORE: 0</div>
+        <div id="hud-best" class="hud-best">BEST: 0</div>
+        <div class="stage-pill">
+          <span id="hud-stage">STAGE 1 · STEADY ORBIT</span>
+          <span id="stage-dots" class="stage-dots" aria-hidden="true"></span>
+        </div>
+      </header>
+      <div id="tap-hint" class="tap-hint">TAP TO LOCK PIN</div>
+    </div>
+
+    <!-- Lobby Screen (live rotating neon core visible behind) -->
+    <section id="lobby-screen" class="lobby-screen" aria-label="Start screen">
+      <div class="lobby-header">
+        <h1 class="lobby-title">PULSE LOCK</h1>
+        <div id="lobby-best" class="lobby-best">BEST: 0</div>
+      </div>
+      <button id="play-btn" class="neon-btn magenta" type="button" aria-label="Play Pulse Lock">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"></path>
+        </svg>
+        <span>PLAY</span>
+      </button>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameover-screen" class="gameover-backdrop" aria-label="Game over screen">
+      <div class="gameover-card">
+        <div class="go-heading">LOCK BROKEN</div>
+        <div id="new-best-badge" class="new-best-badge">NEW BEST</div>
+        <div class="go-score-label">SCORE</div>
+        <div id="go-score" class="go-score">0</div>
+        <div id="go-best" class="go-best">BEST: 0</div>
+        <div class="go-stats">
+          <div>
+            <div id="go-locks" class="go-stat-val cyan">0</div>
+            <div class="go-stat-lbl">LOCKS</div>
+          </div>
+          <div class="go-divider"></div>
+          <div>
+            <div id="go-perfects" class="go-stat-val emerald">0</div>
+            <div class="go-stat-lbl">PERFECT</div>
+          </div>
+          <div class="go-divider"></div>
+          <div>
+            <div id="go-stage" class="go-stat-val magenta">1</div>
+            <div class="go-stat-lbl">STAGE</div>
+          </div>
+        </div>
+        <button id="retry-btn" class="neon-btn cyan" type="button" aria-label="Retry Pulse Lock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span>RETRY</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ---------------------------------------------------------------
+         1. INLINE PWA ICON + MANIFEST DATA URI (GitHub Pages "./" safe)
+      --------------------------------------------------------------- */
+      (function setupInlinePWA() {
+        try {
+          const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect width="512" height="512" rx="112" fill="#05070f"/>
+            <circle cx="256" cy="256" r="176" fill="none" stroke="#5cf6ff" stroke-opacity="0.45" stroke-width="10"/>
+            <path d="M 180 96 A 176 176 0 0 1 380 132" fill="none" stroke="#ff2e97" stroke-width="18" stroke-linecap="round"/>
+            <g stroke="#00f0ff" stroke-width="28" stroke-linecap="round">
+              <line x1="256" y1="184" x2="256" y2="118"/>
+              <line x1="324" y1="234" x2="386" y2="214"/>
+              <line x1="298" y1="314" x2="338" y2="368"/>
+              <line x1="214" y1="314" x2="174" y2="368"/>
+              <line x1="188" y1="234" x2="126" y2="214"/>
+            </g>
+            <circle cx="256" cy="256" r="76" fill="#05070f" stroke="#00f0ff" stroke-width="32"/>
+            <circle cx="380" cy="132" r="30" fill="#ff2e97"/>
+            <circle cx="380" cy="132" r="14" fill="#ffffff"/>
+          </svg>`;
+          const iconUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
+          document.getElementById("app-icon").href = iconUri;
+          document.getElementById("apple-icon").href = iconUri;
+
+          const manifest = {
+            name: "Pulse Lock",
+            short_name: "Pulse Lock",
+            start_url: "./",
+            scope: "./",
+            display: "standalone",
+            orientation: "portrait",
+            background_color: "#05070f",
+            theme_color: "#05070f",
+            icons: [
+              { src: iconUri, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+            ]
+          };
+          const manifestUri = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+          document.getElementById("app-manifest").href = manifestUri;
+
+          // Optional relative service worker registration only when served over HTTPS on a host
+          if ("serviceWorker" in navigator && location.protocol === "https:") {
+            fetch("./sw.js", { method: "HEAD" })
+              .then((res) => { if (res.ok) navigator.serviceWorker.register("./sw.js").catch(() => {}); })
+              .catch(() => {});
+          }
+        } catch (_) {
+          // Non-fatal in restricted WebViews
+        }
+      })();
+
+      /* ---------------------------------------------------------------
+         2. SAFE LOCALSTORAGE WRAPPER WITH IN-MEMORY FALLBACK
+      --------------------------------------------------------------- */
+      const store = {
+        memory: { best: 0, muted: false },
+        getBest() {
+          try {
+            const v = parseInt(localStorage.getItem("pulse_lock_best") || "0", 10);
+            return Number.isFinite(v) && v >= 0 ? v : this.memory.best;
+          } catch (_) {
+            return this.memory.best;
+          }
+        },
+        setBest(val) {
+          const clean = Math.max(0, Math.floor(val));
+          this.memory.best = clean;
+          try { localStorage.setItem("pulse_lock_best", String(clean)); } catch (_) {}
+        },
+        getMuted() {
+          try {
+            return localStorage.getItem("pulse_lock_muted") === "1";
+          } catch (_) {
+            return this.memory.muted;
+          }
+        },
+        setMuted(muted) {
+          this.memory.muted = !!muted;
+          try { localStorage.setItem("pulse_lock_muted", muted ? "1" : "0"); } catch (_) {}
+        }
+      };
+
+      /* ---------------------------------------------------------------
+         3. WEB AUDIO API SYNTHESIZER (Zero external MP3 dependencies)
+      --------------------------------------------------------------- */
+      class SynthAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = store.getMuted();
+          this.pentatonic = [0, 2, 4, 7, 9, 12, 14, 16];
+        }
+        ensureContext() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+        setMuted(muted) {
+          this.muted = !!muted;
+          store.setMuted(this.muted);
+          if (!this.muted) this.click();
+        }
+        click() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(960, now);
+            osc.frequency.exponentialRampToValueAtTime(560, now + 0.045);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.055);
+          } catch (_) {}
+        }
+        lock(combo) {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const semi = this.pentatonic[Math.min(combo, this.pentatonic.length - 1)];
+            const mult = Math.pow(2, semi / 12);
+
+            // Punchy sub-thud
+            const sub = ctx.createOscillator();
+            const subG = ctx.createGain();
+            sub.type = "sine";
+            sub.frequency.setValueAtTime(195, now);
+            sub.frequency.exponentialRampToValueAtTime(58, now + 0.13);
+            subG.gain.setValueAtTime(0.28, now);
+            subG.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            sub.connect(subG).connect(ctx.destination);
+            sub.start(now);
+            sub.stop(now + 0.15);
+
+            // Cyan ping
+            const ping = ctx.createOscillator();
+            const pingG = ctx.createGain();
+            ping.type = "triangle";
+            ping.frequency.setValueAtTime(460 * mult, now);
+            pingG.gain.setValueAtTime(0.14, now);
+            pingG.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            ping.connect(pingG).connect(ctx.destination);
+            ping.start(now);
+            ping.stop(now + 0.17);
+          } catch (_) {}
+        }
+        perfect(combo) {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const semi = this.pentatonic[Math.min(Math.max(combo, 1), this.pentatonic.length - 1)];
+            const mult = Math.pow(2, semi / 12);
+            [523.25, 783.99, 1046.5].forEach((f, idx) => {
+              const t = now + idx * 0.028;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(f * mult, t);
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(0.14, t + 0.01);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.27);
+            });
+          } catch (_) {}
+        }
+        nearMiss() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(1180, now);
+            osc.frequency.exponentialRampToValueAtTime(1780, now + 0.075);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.09);
+          } catch (_) {}
+        }
+        telegraph() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.linearRampToValueAtTime(520, now + 0.11);
+            osc.frequency.linearRampToValueAtTime(270, now + 0.22);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.12, now + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          } catch (_) {}
+        }
+        stageUp(stage) {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const base = 392 + Math.min(stage - 1, 5) * 32;
+            [1, 1.25, 1.5, 2].forEach((m, i) => {
+              const t = now + i * 0.075;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(base * m, t);
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(0.14, t + 0.01);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.3);
+            });
+          } catch (_) {}
+        }
+        newBest() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+              const t = now + i * 0.072;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(f, t);
+              gain.gain.setValueAtTime(0.001, t);
+              gain.gain.linearRampToValueAtTime(0.15, t + 0.01);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.38);
+            });
+          } catch (_) {}
+        }
+        gameOver() {
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+
+            // Deep bass drop
+            const bass = ctx.createOscillator();
+            const bassG = ctx.createGain();
+            bass.type = "sine";
+            bass.frequency.setValueAtTime(165, now);
+            bass.frequency.exponentialRampToValueAtTime(34, now + 0.45);
+            bassG.gain.setValueAtTime(0.36, now);
+            bassG.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+            bass.connect(bassG).connect(ctx.destination);
+            bass.start(now);
+            bass.stop(now + 0.5);
+
+            // Detuned metallic crunch
+            const grit = ctx.createOscillator();
+            const gritG = ctx.createGain();
+            grit.type = "sawtooth";
+            grit.frequency.setValueAtTime(220, now);
+            grit.frequency.exponentialRampToValueAtTime(48, now + 0.25);
+            gritG.gain.setValueAtTime(0.12, now);
+            gritG.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+            grit.connect(gritG).connect(ctx.destination);
+            grit.start(now);
+            grit.stop(now + 0.27);
+          } catch (_) {}
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         4. CONSTANTS & HELPERS
+      --------------------------------------------------------------- */
+      const TWO_PI = Math.PI * 2;
+      const LOCKS_PER_STAGE = 7;
+      const CORE_RADIUS_RATIO = 0.132;
+      const PIN_LENGTH_RATIO = 0.168;
+      const TRACK_RADIUS_RATIO = 0.352;
+      const ORB_RADIUS_RATIO = 0.025;
+      const PIN_HIT_TOL = 0.215;       // ~12.3°
+      const NEAR_MISS_TOL = 0.34;      // ~19.5°
+      const SWEET_HALF_WIDTH = 0.145;  // ~8.3°
+
+      const COLORS = {
+        bgVoid: "#03050b",
+        bgDeep: "#05070f",
+        bgNavy: "#0a1124",
+        bgGlow: "#0f1b38",
+        cyan: "#00f0ff",
+        cyanSoft: "#5cf6ff",
+        magenta: "#ff2e97",
+        magentaBright: "#ff79be",
+        emerald: "#28f5a6",
+        amber: "#ffb020",
+        danger: "#ff3b5c",
+        white: "#ffffff"
+      };
+
+      const normAngle = (a) => {
+        let r = a % TWO_PI;
+        if (r < 0) r += TWO_PI;
+        return r;
+      };
+      const angDist = (a, b) => {
+        const d = Math.abs(normAngle(a) - normAngle(b));
+        return Math.min(d, TWO_PI - d);
+      };
+      const stageNameFor = (stage) => {
+        switch (stage) {
+          case 1: return "STEADY ORBIT";
+          case 2: return "VARIABLE TEMPO";
+          case 3: return "PULSE DRIFT";
+          case 4: return "REVERSE SPIN";
+          case 5: return "PENDULUM";
+          default: return "OVERDRIVE";
+        }
+      };
+      const baseSpeedFor = (stage) => {
+        switch (stage) {
+          case 1: return 1.56;
+          case 2: return 1.78;
+          case 3: return 1.92;
+          case 4: return 2.02;
+          case 5: return 2.15;
+          default: return Math.min(3.15, 2.28 + (stage - 6) * 0.14);
+        }
+      };
+
+      /* ---------------------------------------------------------------
+         5. DOM REFERENCES
+      --------------------------------------------------------------- */
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+      const soundBtn = document.getElementById("sound-btn");
+      const iconSoundOn = document.getElementById("icon-sound-on");
+      const iconSoundOff = document.getElementById("icon-sound-off");
+      const hudTop = document.getElementById("hud-top");
+      const hudScore = document.getElementById("hud-score");
+      const hudBest = document.getElementById("hud-best");
+      const hudStage = document.getElementById("hud-stage");
+      const stageDotsEl = document.getElementById("stage-dots");
+      const tapHint = document.getElementById("tap-hint");
+      const lobbyScreen = document.getElementById("lobby-screen");
+      const lobbyBest = document.getElementById("lobby-best");
+      const playBtn = document.getElementById("play-btn");
+      const gameOverScreen = document.getElementById("gameover-screen");
+      const newBestBadge = document.getElementById("new-best-badge");
+      const goScore = document.getElementById("go-score");
+      const goBest = document.getElementById("go-best");
+      const goLocks = document.getElementById("go-locks");
+      const goPerfects = document.getElementById("go-perfects");
+      const goStage = document.getElementById("go-stage");
+      const retryBtn = document.getElementById("retry-btn");
+
+      // Build stage progress dots once
+      const dotEls = [];
+      for (let i = 0; i < LOCKS_PER_STAGE; i++) {
+        const d = document.createElement("span");
+        d.className = "stage-dot";
+        stageDotsEl.appendChild(d);
+        dotEls.push(d);
+      }
+
+      const audio = new SynthAudio();
+
+      /* ---------------------------------------------------------------
+         6. GAME STATE
+      --------------------------------------------------------------- */
+      const state = {
+        phase: "LOBBY", // LOBBY | PLAYING | GAME_OVER
+        score: 0,
+        best: store.getBest(),
+        stage: 1,
+        locksInStage: 0,
+        totalLocks: 0,
+        perfectCount: 0,
+        combo: 0,
+        tapCount: 0,
+        isNewBest: false,
+        newBestCelebrated: false,
+        pendingNewBestCue: false,
+        showGameOverCard: false,
+        gameOverDelay: 0,
+
+        orbAngle: -Math.PI / 2,
+        angularVel: 1.15,
+        spinDir: 1,
+        targetDir: 1,
+        coreRingRot: 0,
+        pulsePhase: 0,
+        elapsed: 0,
+        stageTime: 0,
+
+        recoilX: 0,
+        recoilY: 0,
+        recoilVx: 0,
+        recoilVy: 0,
+        coreScaleBoost: 0,
+        coreGlowBoost: 0,
+
+        telegraph: 0,
+        telegraphColor: COLORS.amber,
+        isReversing: false,
+        reverseTimer: 3.6,
+        reverseCountdown: 0,
+        reverseCuePlayed: false,
+        driftTimer: 2.0,
+
+        hasSweetSpot: false,
+        sweetSpotAngle: 0,
+        sweetSpotPulse: 0,
+
+        hitStop: 0,
+        shakeIntensity: 0,
+        shakeX: 0,
+        shakeY: 0,
+        flashAlpha: 0,
+        flashColor: COLORS.white,
+
+        pins: [],
+        dissolvingPins: [],
+        trail: [],
+        particles: [],
+        shockwaves: [],
+        lasers: [],
+        popups: [],
+        motes: []
+      };
+
+      /* ---------------------------------------------------------------
+         7. UI SYNC
+      --------------------------------------------------------------- */
+      let bumpTimer = null;
+      function triggerScoreBump() {
+        hudScore.classList.add("bump");
+        clearTimeout(bumpTimer);
+        bumpTimer = setTimeout(() => hudScore.classList.remove("bump"), 140);
+      }
+
+      function syncSoundUI() {
+        soundBtn.classList.toggle("muted", audio.muted);
+        soundBtn.setAttribute("aria-label", audio.muted ? "Unmute sound effects" : "Mute sound effects");
+        iconSoundOn.classList.toggle("hidden-force", audio.muted);
+        iconSoundOff.classList.toggle("hidden-force", !audio.muted);
+      }
+
+      function syncUI() {
+        lobbyBest.textContent = `BEST: ${state.best}`;
+        hudScore.textContent = `SCORE: ${state.score}`;
+        hudBest.textContent = `BEST: ${state.best}`;
+        hudBest.classList.toggle("new-best", state.isNewBest);
+        hudStage.textContent = `STAGE ${state.stage} · ${stageNameFor(state.stage)}`;
+
+        for (let i = 0; i < dotEls.length; i++) {
+          dotEls[i].classList.toggle("filled", i < state.locksInStage);
+        }
+
+        const isLobby = state.phase === "LOBBY";
+        const isPlaying = state.phase === "PLAYING";
+        const isGameOver = state.phase === "GAME_OVER";
+
+        lobbyScreen.classList.toggle("hidden", !isLobby);
+        hudTop.classList.toggle("visible", isPlaying || isGameOver);
+        tapHint.classList.toggle("visible", isPlaying && state.tapCount < 3);
+
+        gameOverScreen.classList.toggle("visible", isGameOver && state.showGameOverCard);
+        newBestBadge.classList.toggle("visible", state.isNewBest);
+        goScore.textContent = String(state.score);
+        goBest.textContent = `BEST: ${state.best}`;
+        goLocks.textContent = String(state.totalLocks);
+        goPerfects.textContent = String(state.perfectCount);
+        goStage.textContent = String(state.stage);
+      }
+
+      /* ---------------------------------------------------------------
+         8. CANVAS RESIZE (DPR-scaled for razor-sharp rendering)
+      --------------------------------------------------------------- */
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(viewW * dpr));
+        canvas.height = Math.max(1, Math.floor(viewH * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+
+      /* ---------------------------------------------------------------
+         9. GAME INIT, STAGE LOGIC & EFFECTS
+      --------------------------------------------------------------- */
+      function initMotes() {
+        state.motes = [];
+        for (let i = 0; i < 28; i++) {
+          state.motes.push({
+            x: Math.random(),
+            y: Math.random(),
+            vx: (Math.random() - 0.5) * 0.016,
+            vy: -0.007 - Math.random() * 0.016,
+            r: 1.2 + Math.random() * 2.3,
+            alpha: 0.14 + Math.random() * 0.28,
+            phase: Math.random() * TWO_PI,
+            magenta: i % 4 === 0
+          });
+        }
+      }
+
+      function setupLobby() {
+        state.phase = "LOBBY";
+        state.pins = [];
+        for (let i = 0; i < 5; i++) {
+          state.pins.push({
+            angle: normAngle(i * (TWO_PI / 5) - Math.PI / 2),
+            ext: 1,
+            extVel: 0,
+            flash: 0,
+            collided: false,
+            tint: COLORS.cyan
+          });
+        }
+        state.dissolvingPins = [];
+        state.trail = [];
+        state.particles = [];
+        state.shockwaves = [];
+        state.lasers = [];
+        state.popups = [];
+        state.hasSweetSpot = false;
+        state.telegraph = 0;
+        syncUI();
+      }
+
+      function placeSweetSpot() {
+        if (!state.pins.length) {
+          state.hasSweetSpot = true;
+          state.sweetSpotAngle = normAngle(state.orbAngle + Math.PI);
+          return;
+        }
+        const sorted = state.pins.map((p) => normAngle(p.angle)).sort((a, b) => a - b);
+        let bestGap = -1;
+        let bestMid = 0;
+        for (let i = 0; i < sorted.length; i++) {
+          const a = sorted[i];
+          const b = i === sorted.length - 1 ? sorted[0] + TWO_PI : sorted[i + 1];
+          const gap = b - a;
+          if (gap > bestGap) {
+            bestGap = gap;
+            bestMid = normAngle(a + gap / 2);
+          }
+        }
+        const minSafe = (PIN_HIT_TOL + SWEET_HALF_WIDTH) * 2.15;
+        state.hasSweetSpot = bestGap >= minSafe;
+        if (state.hasSweetSpot) state.sweetSpotAngle = bestMid;
+      }
+
+      function spawnSparks(nx, ny, count, color, accent, minS, maxS) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * TWO_PI;
+          const s = minS + Math.random() * (maxS - minS);
+          const maxLife = 0.28 + Math.random() * 0.34;
+          state.particles.push({
+            nx, ny,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            life: maxLife,
+            maxLife,
+            size: 0.0045 + Math.random() * 0.0065,
+            color: i % 3 === 0 ? accent : color,
+            streak: i % 2 === 0
+          });
+        }
+      }
+
+      function spawnShockwave(r, maxR, dur, stroke, color) {
+        state.shockwaves.push({ r, maxR, life: dur, maxLife: dur, stroke, color });
+      }
+
+      function spawnPopup(text, nx, ny, color, scale = 1) {
+        state.popups.push({ text, nx, ny, vy: -0.14, life: 0.86, maxLife: 0.86, color, scale });
+        if (state.popups.length > 5) state.popups.shift();
+      }
+
+      function startNewGame() {
+        audio.click();
+        state.phase = "PLAYING";
+        state.score = 0;
+        state.stage = 1;
+        state.locksInStage = 0;
+        state.totalLocks = 0;
+        state.perfectCount = 0;
+        state.combo = 0;
+        state.isNewBest = false;
+        state.newBestCelebrated = false;
+        state.pendingNewBestCue = false;
+        state.showGameOverCard = false;
+        state.gameOverDelay = 0;
+
+        state.orbAngle = -Math.PI / 2;
+        state.spinDir = 1;
+        state.targetDir = 1;
+        state.angularVel = baseSpeedFor(1);
+        state.stageTime = 0;
+        state.telegraph = 0;
+        state.isReversing = false;
+        state.reverseTimer = 3.6;
+        state.reverseCountdown = 0;
+        state.reverseCuePlayed = false;
+        state.driftTimer = 2.0;
+
+        state.hitStop = 0;
+        state.shakeIntensity = 0;
+        state.shakeX = 0;
+        state.shakeY = 0;
+        state.recoilX = 0;
+        state.recoilY = 0;
+        state.recoilVx = 0;
+        state.recoilVy = 0;
+        state.coreScaleBoost = 0.12;
+        state.coreGlowBoost = 0.8;
+        state.flashAlpha = 0.16;
+        state.flashColor = COLORS.cyan;
+
+        state.pins = [0.35, Math.PI / 2 + 0.25, Math.PI - 0.15].map((a) => ({
+          angle: normAngle(a),
+          ext: 0.15,
+          extVel: 4.5,
+          flash: 0.6,
+          collided: false,
+          tint: COLORS.cyan
+        }));
+        state.dissolvingPins = [];
+        state.trail = [];
+        state.particles = [];
+        state.shockwaves = [];
+        state.lasers = [];
+        state.popups = [];
+
+        placeSweetSpot();
+        spawnShockwave(CORE_RADIUS_RATIO * 0.9, TRACK_RADIUS_RATIO * 1.12, 0.42, 0.008, COLORS.cyan);
+        syncUI();
+      }
+
+      function advanceStage() {
+        state.locksInStage = 0;
+        state.stage++;
+        state.stageTime = 0;
+        state.isReversing = false;
+        state.reverseCountdown = 0;
+        state.reverseCuePlayed = false;
+        state.reverseTimer = Math.max(2.2, 3.8 - Math.max(0, state.stage - 4) * 0.28);
+        state.driftTimer = 1.6;
+        state.telegraph = 0;
+
+        // Dissolve previous pins cleanly for infinite fair playability
+        for (const pin of state.pins) {
+          state.dissolvingPins.push({ ...pin, dissolve: 0 });
+        }
+        state.pins = [];
+
+        const count = state.stage === 2 ? 3 : state.stage <= 4 ? 4 : 5;
+        const oppositeBase = normAngle(state.orbAngle + Math.PI);
+        const spread = TWO_PI / count;
+        for (let i = 0; i < count; i++) {
+          const jitter = (Math.random() - 0.5) * 0.16;
+          const candidate = normAngle(oppositeBase + (i - (count - 1) / 2) * spread * 0.88 + jitter);
+          if (angDist(candidate, state.orbAngle) > PIN_HIT_TOL * 2.35) {
+            state.pins.push({
+              angle: candidate,
+              ext: 0.05,
+              extVel: 6.2,
+              flash: 0.9,
+              collided: false,
+              tint: COLORS.cyan
+            });
+          }
+        }
+
+        placeSweetSpot();
+        spawnShockwave(CORE_RADIUS_RATIO * 0.8, TRACK_RADIUS_RATIO * 1.45, 0.55, 0.015, COLORS.cyan);
+        spawnShockwave(CORE_RADIUS_RATIO * 0.95, TRACK_RADIUS_RATIO * 1.25, 0.44, 0.009, COLORS.magenta);
+        spawnPopup(`STAGE ${state.stage}`, 0, -0.02, COLORS.cyanSoft, 1.28);
+        state.flashAlpha = 0.22;
+        state.flashColor = COLORS.cyan;
+        state.coreScaleBoost = 0.22;
+        state.coreGlowBoost = 1.15;
+        state.shakeIntensity = Math.max(state.shakeIntensity, 0.011);
+        audio.stageUp(state.stage);
+      }
+
+      function attemptLock() {
+        if (state.phase !== "PLAYING" || state.hitStop > 0) return;
+
+        const angle = normAngle(state.orbAngle);
+        state.tapCount++;
+
+        let closest = Infinity;
+        let hitPin = null;
+        for (const pin of state.pins) {
+          const d = angDist(angle, pin.angle);
+          if (d < closest) closest = d;
+          if (d < PIN_HIT_TOL) hitPin = pin;
+        }
+
+        const ca = Math.cos(angle);
+        const sa = Math.sin(angle);
+
+        if (hitPin) {
+          // COLLISION -> Hit-stop freeze frame (48ms), shake, spark burst, flash, Game Over
+          state.phase = "GAME_OVER";
+          hitPin.collided = true;
+          hitPin.flash = 1;
+          hitPin.tint = COLORS.danger;
+          state.pins.push({
+            angle,
+            ext: 0.55,
+            extVel: 5.5,
+            flash: 1,
+            collided: true,
+            tint: COLORS.magenta
+          });
+
+          state.hitStop = 0.048;
+          state.gameOverDelay = 0.44;
+          state.showGameOverCard = false;
+          state.shakeIntensity = 0.026;
+          state.flashAlpha = 0.44;
+          state.flashColor = COLORS.danger;
+          state.coreGlowBoost = 1.3;
+          state.coreScaleBoost = -0.1;
+          state.recoilVx -= ca * 0.34;
+          state.recoilVy -= sa * 0.34;
+
+          const tipR = CORE_RADIUS_RATIO + PIN_LENGTH_RATIO * 0.95;
+          spawnSparks(ca * tipR, sa * tipR, 34, COLORS.danger, COLORS.magentaBright, 0.24, 0.95);
+          spawnSparks(ca * tipR, sa * tipR, 16, COLORS.cyanSoft, COLORS.white, 0.18, 0.65);
+          spawnShockwave(tipR * 0.65, TRACK_RADIUS_RATIO * 1.4, 0.48, 0.015, COLORS.danger);
+          state.lasers.push({ angle, life: 0.34, maxLife: 0.34, color: COLORS.danger });
+
+          if (state.isNewBest && !state.newBestCelebrated) {
+            state.pendingNewBestCue = true;
+          }
+          audio.gameOver();
+          syncUI();
+          return;
+        }
+
+        // Valid pin lock
+        const isPerfect = state.hasSweetSpot && angDist(angle, state.sweetSpotAngle) <= SWEET_HALF_WIDTH;
+        const isNearMiss = !isPerfect && closest <= NEAR_MISS_TOL;
+        const pts = isPerfect ? 2 : 1;
+
+        state.score += pts;
+        state.totalLocks++;
+        state.locksInStage++;
+        if (isPerfect) {
+          state.perfectCount++;
+          state.combo++;
+        } else {
+          state.combo = 0;
+        }
+
+        const pinColor = isPerfect ? COLORS.emerald : COLORS.cyan;
+        state.pins.push({
+          angle,
+          ext: 0.08,
+          extVel: 8.5,
+          flash: 1,
+          collided: false,
+          tint: pinColor
+        });
+
+        // Core spring recoil opposite the locked pin
+        const impulse = isPerfect ? 0.22 : 0.16;
+        state.recoilVx -= ca * impulse;
+        state.recoilVy -= sa * impulse;
+        state.coreScaleBoost = isPerfect ? 0.14 : 0.09;
+        state.coreGlowBoost = isPerfect ? 1.0 : 0.65;
+        state.shakeIntensity = Math.max(state.shakeIntensity, isPerfect ? 0.008 : 0.0045);
+
+        state.lasers.push({ angle, life: 0.18, maxLife: 0.18, color: pinColor });
+        const tipR = CORE_RADIUS_RATIO + PIN_LENGTH_RATIO;
+        spawnSparks(ca * tipR, sa * tipR, isPerfect ? 20 : 10, isPerfect ? COLORS.emerald : COLORS.cyanSoft, COLORS.magentaBright, isPerfect ? 0.28 : 0.16, isPerfect ? 0.72 : 0.44);
+
+        if (isPerfect) {
+          spawnShockwave(tipR * 0.8, TRACK_RADIUS_RATIO * 1.18, 0.42, 0.011, COLORS.emerald);
+          state.flashAlpha = 0.12;
+          state.flashColor = COLORS.emerald;
+          const label = state.combo >= 2 ? `PERFECT x${state.combo}` : "PERFECT +2";
+          spawnPopup(label, ca * (TRACK_RADIUS_RATIO * 0.62), sa * (TRACK_RADIUS_RATIO * 0.62) - 0.05, COLORS.emerald, 1.08);
+          audio.perfect(state.combo);
+        } else if (isNearMiss) {
+          spawnShockwave(tipR, tipR * 1.25, 0.22, 0.006, COLORS.amber);
+          spawnPopup("CLOSE!", ca * (TRACK_RADIUS_RATIO * 0.68), sa * (TRACK_RADIUS_RATIO * 0.68) - 0.04, COLORS.amber, 0.92);
+          audio.lock(state.combo);
+          audio.nearMiss();
+        } else {
+          spawnShockwave(CORE_RADIUS_RATIO * 0.95, CORE_RADIUS_RATIO + PIN_LENGTH_RATIO * 1.15, 0.25, 0.006, COLORS.cyan);
+          audio.lock(state.combo);
+        }
+
+        if (state.score > state.best) {
+          const crossed = state.best > 0 && !state.newBestCelebrated;
+          state.best = state.score;
+          state.isNewBest = true;
+          store.setBest(state.best);
+          if (crossed) {
+            state.newBestCelebrated = true;
+            spawnPopup("NEW BEST!", 0, -TRACK_RADIUS_RATIO * 1.18, COLORS.magentaBright, 1.12);
+            audio.newBest();
+          }
+        }
+
+        if (state.locksInStage >= LOCKS_PER_STAGE) {
+          advanceStage();
+        } else {
+          placeSweetSpot();
+        }
+
+        triggerScoreBump();
+        syncUI();
+      }
+
+      /* ---------------------------------------------------------------
+         10. SIMULATION UPDATE
+      --------------------------------------------------------------- */
+      function updateMotion(dt) {
+        const base = baseSpeedFor(state.stage);
+        let targetVel = base * state.spinDir;
+        state.telegraph = Math.max(0, state.telegraph - dt * 2.5);
+
+        if (state.stage === 2) {
+          // Variable Tempo
+          const w = Math.sin(state.stageTime * 2.25);
+          targetVel = base * (1 + w * 0.42) * state.spinDir;
+          if (w > 0.55) {
+            state.telegraph = Math.max(state.telegraph, ((w - 0.55) / 0.45) * 0.72);
+            state.telegraphColor = COLORS.cyanSoft;
+          }
+        } else if (state.stage === 3) {
+          // Pulse Drift
+          state.driftTimer -= dt;
+          const wave = Math.sin(state.stageTime * 3.1);
+          let boost = 0.78 + (wave + 1) * 0.25;
+          if (state.driftTimer < 0.75 && state.driftTimer > 0) {
+            boost = 1.52;
+            state.telegraph = Math.max(state.telegraph, 0.85);
+            state.telegraphColor = COLORS.amber;
+          } else if (state.driftTimer <= 0) {
+            state.driftTimer = 2.6;
+          }
+          targetVel = base * boost * state.spinDir;
+        } else if (state.stage === 4) {
+          // Reverse Spin (smooth decel -> telegraph -> flip)
+          if (!state.isReversing) {
+            state.reverseTimer -= dt;
+            if (state.reverseTimer <= 0.65 && state.reverseTimer > 0) {
+              state.telegraph = (0.65 - state.reverseTimer) / 0.65;
+              state.telegraphColor = COLORS.amber;
+              if (!state.reverseCuePlayed) {
+                state.reverseCuePlayed = true;
+                audio.telegraph();
+              }
+              targetVel = base * (state.reverseTimer / 0.65) * 0.55 * state.spinDir;
+            } else if (state.reverseTimer <= 0) {
+              state.isReversing = true;
+              state.reverseCountdown = 0.24;
+              state.targetDir = -state.spinDir;
+              spawnPopup("REVERSE!", 0, TRACK_RADIUS_RATIO * 0.66, COLORS.amber, 0.96);
+              spawnShockwave(CORE_RADIUS_RATIO, TRACK_RADIUS_RATIO * 1.12, 0.34, 0.008, COLORS.amber);
+            }
+          } else {
+            state.reverseCountdown -= dt;
+            targetVel = 0;
+            state.telegraph = 0.9;
+            state.telegraphColor = COLORS.amber;
+            if (state.reverseCountdown <= 0) {
+              state.isReversing = false;
+              state.spinDir = state.targetDir;
+              state.reverseCuePlayed = false;
+              state.reverseTimer = 3.1 + Math.random() * 1.2;
+            }
+          }
+        } else if (state.stage === 5) {
+          // Pendulum
+          const period = 2.35;
+          const cycle = Math.sin(state.stageTime * (TWO_PI / (period * 2)));
+          const newDir = cycle >= 0 ? 1 : -1;
+          if (newDir !== state.spinDir) {
+            state.spinDir = newDir;
+            audio.telegraph();
+          }
+          if (Math.abs(cycle) < 0.28) {
+            state.telegraph = Math.max(state.telegraph, (1 - Math.abs(cycle) / 0.28) * 0.85);
+            state.telegraphColor = COLORS.magentaBright;
+          }
+          targetVel = base * 1.25 * cycle;
+        } else if (state.stage >= 6) {
+          // Overdrive
+          const drift = 0.95 + 0.42 * Math.sin(state.stageTime * 3.4);
+          if (!state.isReversing) {
+            state.reverseTimer -= dt;
+            if (state.reverseTimer <= 0.52 && state.reverseTimer > 0) {
+              state.telegraph = (0.52 - state.reverseTimer) / 0.52;
+              state.telegraphColor = COLORS.magentaBright;
+              if (!state.reverseCuePlayed) {
+                state.reverseCuePlayed = true;
+                audio.telegraph();
+              }
+              targetVel = base * (state.reverseTimer / 0.52) * 0.5 * state.spinDir;
+            } else if (state.reverseTimer <= 0) {
+              state.isReversing = true;
+              state.reverseCountdown = 0.18;
+              state.targetDir = -state.spinDir;
+              spawnPopup("SHIFT!", 0, TRACK_RADIUS_RATIO * 0.66, COLORS.magentaBright, 0.94);
+            } else {
+              targetVel = base * drift * state.spinDir;
+            }
+          } else {
+            state.reverseCountdown -= dt;
+            targetVel = 0;
+            state.telegraph = 1;
+            state.telegraphColor = COLORS.magentaBright;
+            if (state.reverseCountdown <= 0) {
+              state.isReversing = false;
+              state.spinDir = state.targetDir;
+              state.reverseCuePlayed = false;
+              state.reverseTimer = Math.max(1.9, 2.75 - (state.stage - 6) * 0.16) + Math.random() * 0.8;
+            }
+          }
+        }
+
+        state.angularVel += (targetVel - state.angularVel) * (1 - Math.exp(-dt * 8.5));
+      }
+
+      function step(dt) {
+        state.elapsed += dt;
+        state.pulsePhase += dt * 2.6;
+
+        // Ambient particles
+        for (const m of state.motes) {
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+          m.phase += dt * 1.4;
+          if (m.y < -0.04) { m.y = 1.04; m.x = Math.random(); }
+          if (m.x < -0.04) m.x = 1.04;
+          if (m.x > 1.04) m.x = -0.04;
+        }
+
+        if (state.flashAlpha > 0) state.flashAlpha = Math.max(0, state.flashAlpha - dt * 1.75);
+
+        if (state.hitStop > 0) {
+          state.hitStop = Math.max(0, state.hitStop - dt);
+          return;
+        }
+
+        if (state.phase === "GAME_OVER" && !state.showGameOverCard) {
+          state.gameOverDelay -= dt;
+          if (state.gameOverDelay <= 0) {
+            state.showGameOverCard = true;
+            if (state.pendingNewBestCue) {
+              state.pendingNewBestCue = false;
+              state.newBestCelebrated = true;
+              audio.newBest();
+            }
+            syncUI();
+          }
+        }
+
+        if (state.shakeIntensity > 0.0002) {
+          state.shakeX = (Math.random() * 2 - 1) * state.shakeIntensity;
+          state.shakeY = (Math.random() * 2 - 1) * state.shakeIntensity;
+          state.shakeIntensity *= Math.exp(-dt * 12);
+        } else {
+          state.shakeIntensity = state.shakeX = state.shakeY = 0;
+        }
+
+        // Core spring recoil
+        const ax = -210 * state.recoilX - 16.5 * state.recoilVx;
+        const ay = -210 * state.recoilY - 16.5 * state.recoilVy;
+        state.recoilVx += ax * dt;
+        state.recoilVy += ay * dt;
+        state.recoilX += state.recoilVx * dt;
+        state.recoilY += state.recoilVy * dt;
+        state.coreScaleBoost *= Math.exp(-dt * 11);
+        state.coreGlowBoost *= Math.exp(-dt * 4.2);
+        state.coreRingRot = normAngle(state.coreRingRot + dt * 0.55 * state.spinDir);
+
+        // Age trail
+        for (let i = state.trail.length - 1; i >= 0; i--) {
+          state.trail[i].age += dt;
+          if (state.trail[i].age > 0.36) state.trail.splice(i, 1);
+        }
+
+        if (state.phase === "LOBBY") {
+          state.angularVel = 1.08;
+          state.orbAngle = normAngle(state.orbAngle + state.angularVel * dt);
+          state.trail.unshift({ angle: state.orbAngle, age: 0 });
+          if (state.trail.length > 34) state.trail.pop();
+        } else if (state.phase === "PLAYING") {
+          state.stageTime += dt;
+          updateMotion(dt);
+          state.orbAngle = normAngle(state.orbAngle + state.angularVel * dt);
+          state.trail.unshift({ angle: state.orbAngle, age: 0 });
+          if (state.trail.length > 34) state.trail.pop();
+          state.sweetSpotPulse += dt * 4.4;
+        } else {
+          state.angularVel *= Math.exp(-dt * 5);
+          state.orbAngle = normAngle(state.orbAngle + state.angularVel * dt);
+        }
+
+        // Pins spring pop-in
+        for (const pin of state.pins) {
+          const sf = (1 - pin.ext) * 180 - pin.extVel * 14;
+          pin.extVel += sf * dt;
+          pin.ext = Math.max(0, Math.min(1.22, pin.ext + pin.extVel * dt));
+          if (pin.flash > 0) pin.flash = Math.max(0, pin.flash - dt * 3.8);
+        }
+
+        // Dissolving pins
+        for (let i = state.dissolvingPins.length - 1; i >= 0; i--) {
+          state.dissolvingPins[i].dissolve += dt * 2.15;
+          if (state.dissolvingPins[i].dissolve >= 1) state.dissolvingPins.splice(i, 1);
+        }
+
+        // Particles
+        const drag = Math.exp(-dt * 3.6);
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.life -= dt;
+          if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+          p.nx += p.vx * dt;
+          p.ny += p.vy * dt;
+          p.vx *= drag;
+          p.vy *= drag;
+        }
+
+        // Shockwaves
+        for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+          const s = state.shockwaves[i];
+          s.life -= dt;
+          if (s.life <= 0) { state.shockwaves.splice(i, 1); continue; }
+          const p = 1 - s.life / s.maxLife;
+          const ease = 1 - Math.pow(1 - p, 3);
+          s.r += (s.maxR - s.r) * (dt * 7.5 + ease * 0.04);
+        }
+
+        // Laser flashes
+        for (let i = state.lasers.length - 1; i >= 0; i--) {
+          state.lasers[i].life -= dt;
+          if (state.lasers[i].life <= 0) state.lasers.splice(i, 1);
+        }
+
+        // Floating popups
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const pop = state.popups[i];
+          pop.life -= dt;
+          if (pop.life <= 0) { state.popups.splice(i, 1); continue; }
+          pop.ny += pop.vy * dt;
+          pop.vy *= Math.exp(-dt * 2.8);
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         11. RENDERER
+      --------------------------------------------------------------- */
+      function render() {
+        const w = viewW;
+        const h = viewH;
+        const arena = Math.min(w, h);
+        const shiftY = h > w * 1.15 ? arena * 0.045 : 0;
+        const bx = w / 2;
+        const by = h / 2 + shiftY;
+        const ax = bx + state.shakeX * arena;
+        const ay = by + state.shakeY * arena;
+        const cx = ax + state.recoilX * arena;
+        const cy = ay + state.recoilY * arena;
+
+        const coreR = arena * CORE_RADIUS_RATIO * (1 + state.coreScaleBoost);
+        const pinLen = arena * PIN_LENGTH_RATIO;
+        const trackR = arena * TRACK_RADIUS_RATIO;
+        const orbR = arena * ORB_RADIUS_RATIO;
+        const pulse = 0.5 + 0.5 * Math.sin(state.pulsePhase);
+
+        // 1. Deep navy-to-black radial background
+        const bgGrad = ctx.createRadialGradient(bx, by, arena * 0.05, bx, by, Math.max(w, h) * 0.78);
+        bgGrad.addColorStop(0, `rgba(15, 27, 56, ${0.72 + state.coreGlowBoost * 0.16})`);
+        bgGrad.addColorStop(0.45, COLORS.bgNavy);
+        bgGrad.addColorStop(0.8, COLORS.bgDeep);
+        bgGrad.addColorStop(1, COLORS.bgVoid);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle concentric pulse rings
+        for (let i = 0; i < 3; i++) {
+          const cycle = (state.elapsed * 0.28 + i / 3) % 1;
+          const r = arena * (0.28 + cycle * 0.68);
+          const alpha = Math.sin(cycle * Math.PI) * 0.085;
+          ctx.beginPath();
+          ctx.arc(bx, by, r, 0, TWO_PI);
+          ctx.strokeStyle = i === 1
+            ? `rgba(255, 46, 151, ${alpha * 0.7})`
+            : `rgba(0, 240, 255, ${alpha})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // 2. Ambient floating particles
+        for (const m of state.motes) {
+          const tw = Math.sin(m.phase) * 0.35 + 0.65;
+          const rgb = m.magenta ? "255, 121, 190" : "92, 246, 255";
+          const mx = m.x * w, my = m.y * h;
+          ctx.fillStyle = `rgba(${rgb}, ${m.alpha * tw * 0.32})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, m.r * 2.8, 0, TWO_PI);
+          ctx.fill();
+          ctx.fillStyle = `rgba(${rgb}, ${m.alpha * tw})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, m.r, 0, TWO_PI);
+          ctx.fill();
+        }
+
+        // 3. Outer track ring & radial ticks
+        ctx.beginPath();
+        ctx.arc(ax, ay, trackR, 0, TWO_PI);
+        ctx.strokeStyle = `rgba(0, 240, 255, ${0.07 + pulse * 0.025 + state.coreGlowBoost * 0.05})`;
+        ctx.lineWidth = arena * 0.022;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(ax, ay, trackR, 0, TWO_PI);
+        ctx.strokeStyle = `rgba(92, 246, 255, ${0.42 + pulse * 0.1})`;
+        ctx.lineWidth = arena * 0.0055;
+        ctx.stroke();
+
+        const tickInner = trackR + arena * 0.018;
+        ctx.lineCap = "round";
+        for (let i = 0; i < 24; i++) {
+          const major = i % 6 === 0;
+          const a = (i * TWO_PI) / 24;
+          const len = arena * (major ? 0.024 : 0.011);
+          ctx.beginPath();
+          ctx.moveTo(ax + Math.cos(a) * tickInner, ay + Math.sin(a) * tickInner);
+          ctx.lineTo(ax + Math.cos(a) * (tickInner + len), ay + Math.sin(a) * (tickInner + len));
+          ctx.strokeStyle = `rgba(167, 217, 255, ${major ? 0.38 : 0.16})`;
+          ctx.lineWidth = arena * (major ? 0.004 : 0.0022);
+          ctx.stroke();
+        }
+
+        // 4. Sweet-spot bonus arc
+        if (state.phase === "PLAYING" && state.hasSweetSpot) {
+          const sp = 0.5 + 0.5 * Math.sin(state.sweetSpotPulse);
+          const a0 = state.sweetSpotAngle - SWEET_HALF_WIDTH;
+          const a1 = state.sweetSpotAngle + SWEET_HALF_WIDTH;
+          ctx.beginPath();
+          ctx.arc(ax, ay, trackR, a0, a1);
+          ctx.strokeStyle = `rgba(40, 245, 166, ${0.24 + sp * 0.18})`;
+          ctx.lineWidth = arena * 0.028;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(ax, ay, trackR, a0, a1);
+          ctx.strokeStyle = `rgba(40, 245, 166, ${0.85 + sp * 0.15})`;
+          ctx.lineWidth = arena * 0.009;
+          ctx.stroke();
+
+          const px = ax + Math.cos(state.sweetSpotAngle) * trackR;
+          const py = ay + Math.sin(state.sweetSpotAngle) * trackR;
+          ctx.fillStyle = `rgba(40, 245, 166, ${0.5 + sp * 0.25})`;
+          ctx.beginPath(); ctx.arc(px, py, arena * 0.018, 0, TWO_PI); ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.92)";
+          ctx.beginPath(); ctx.arc(px, py, arena * 0.006, 0, TWO_PI); ctx.fill();
+        }
+
+        // 5. Telegraph arc before speed/direction shifts
+        if (state.telegraph > 0.02) {
+          const dir = state.isReversing ? -state.spinDir : state.spinDir;
+          const tr = trackR + arena * 0.044;
+          const sweep = 0.88 * dir;
+          const anticlock = sweep < 0;
+          ctx.save();
+          ctx.globalAlpha = state.telegraph * 0.34;
+          ctx.beginPath();
+          ctx.arc(ax, ay, tr, state.orbAngle, state.orbAngle + sweep, anticlock);
+          ctx.strokeStyle = state.telegraphColor;
+          ctx.lineWidth = arena * 0.024;
+          ctx.stroke();
+
+          ctx.globalAlpha = state.telegraph * 0.92;
+          ctx.beginPath();
+          ctx.arc(ax, ay, tr, state.orbAngle, state.orbAngle + sweep, anticlock);
+          ctx.lineWidth = arena * 0.0075;
+          ctx.stroke();
+
+          const la = state.orbAngle + sweep;
+          ctx.fillStyle = state.telegraphColor;
+          ctx.beginPath();
+          ctx.arc(ax + Math.cos(la) * tr, ay + Math.sin(la) * tr, arena * 0.011, 0, TWO_PI);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 6. Radial laser lock flashes
+        for (const l of state.lasers) {
+          const r = Math.max(0, l.life / l.maxLife);
+          const ex = cx + Math.cos(l.angle) * trackR;
+          const ey = cy + Math.sin(l.angle) * trackR;
+          ctx.save();
+          ctx.globalAlpha = r * 0.45;
+          ctx.strokeStyle = l.color;
+          ctx.lineWidth = arena * 0.024 * r;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+
+          ctx.globalAlpha = r * 0.72;
+          ctx.strokeStyle = COLORS.white;
+          ctx.lineWidth = arena * 0.006 * r;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.restore();
+        }
+
+        // 7. Shockwaves
+        for (const s of state.shockwaves) {
+          const a = Math.max(0, s.life / s.maxLife);
+          const sw = s.stroke * arena * (0.4 + 0.6 * a);
+          ctx.save();
+          ctx.strokeStyle = s.color;
+          ctx.globalAlpha = a * 0.25;
+          ctx.lineWidth = sw * 2.8;
+          ctx.beginPath(); ctx.arc(cx, cy, s.r * arena, 0, TWO_PI); ctx.stroke();
+          ctx.globalAlpha = a * 0.85;
+          ctx.lineWidth = sw;
+          ctx.beginPath(); ctx.arc(cx, cy, s.r * arena, 0, TWO_PI); ctx.stroke();
+          ctx.restore();
+        }
+
+        // 8 & 9. Pins helper
+        const drawPin = (pin, dissolve = 0) => {
+          const alpha = 1 - dissolve;
+          if (alpha <= 0.01) return;
+          const offset = dissolve * arena * 0.14;
+          const r0 = coreR * 0.88 + offset;
+          const r1 = coreR + pinLen * pin.ext + offset * 1.35;
+          const sx = cx + Math.cos(pin.angle) * r0;
+          const sy = cy + Math.sin(pin.angle) * r0;
+          const ex = cx + Math.cos(pin.angle) * r1;
+          const ey = cy + Math.sin(pin.angle) * r1;
+          const col = pin.collided ? pin.tint : (pin.flash > 0.35 ? COLORS.white : pin.tint);
+          const shaft = arena * 0.025;
+          const cap = arena * 0.019;
+
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.26;
+          ctx.strokeStyle = pin.tint;
+          ctx.lineWidth = shaft * 2.35;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.fillStyle = pin.tint;
+          ctx.beginPath(); ctx.arc(ex, ey, cap * 2, 0, TWO_PI); ctx.fill();
+
+          ctx.globalAlpha = alpha * 0.96;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = shaft;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+
+          ctx.globalAlpha = alpha * (0.5 + pin.flash * 0.4);
+          ctx.strokeStyle = COLORS.white;
+          ctx.lineWidth = shaft * 0.34;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(ex, ey, cap, 0, TWO_PI); ctx.fill();
+          ctx.fillStyle = `rgba(255,255,255,${alpha * 0.8})`;
+          ctx.beginPath(); ctx.arc(ex, ey, cap * 0.46, 0, TWO_PI); ctx.fill();
+          ctx.restore();
+        };
+        for (const p of state.dissolvingPins) drawPin(p, p.dissolve);
+        for (const p of state.pins) drawPin(p, 0);
+
+        // 10. Glowing cyan mechanical core centerpiece
+        const coreAccent = state.phase === "GAME_OVER" ? COLORS.danger : COLORS.cyan;
+        const glowB = Math.min(1.4, state.coreGlowBoost);
+        const auraGrad = ctx.createRadialGradient(cx, cy, coreR * 0.2, cx, cy, coreR * 2.15);
+        auraGrad.addColorStop(0, coreAccent === COLORS.danger
+          ? `rgba(255, 59, 92, ${0.32 + pulse * 0.08 + glowB * 0.14})`
+          : `rgba(0, 240, 255, ${0.30 + pulse * 0.08 + glowB * 0.14})`);
+        auraGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * 2.15, 0, TWO_PI); ctx.fill();
+
+        const discGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, coreR);
+        discGrad.addColorStop(0, COLORS.bgGlow);
+        discGrad.addColorStop(0.7, COLORS.bgNavy);
+        discGrad.addColorStop(1, COLORS.bgVoid);
+        ctx.fillStyle = discGrad;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR, 0, TWO_PI); ctx.fill();
+
+        // Segmented rotating stator ring
+        ctx.save();
+        ctx.strokeStyle = coreAccent;
+        ctx.globalAlpha = 0.36 + glowB * 0.22;
+        ctx.lineWidth = arena * 0.008;
+        for (let i = 0; i < 6; i++) {
+          const sa = state.coreRingRot + (i * Math.PI) / 3;
+          ctx.beginPath(); ctx.arc(cx, cy, coreR * 1.07, sa, sa + 0.49); ctx.stroke();
+        }
+        ctx.restore();
+
+        const mainStroke = arena * 0.029;
+        ctx.save();
+        ctx.strokeStyle = coreAccent;
+        ctx.globalAlpha = 0.28 + glowB * 0.2;
+        ctx.lineWidth = mainStroke * 2;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * 0.86, 0, TWO_PI); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = mainStroke;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * 0.86, 0, TWO_PI); ctx.stroke();
+        ctx.strokeStyle = COLORS.white;
+        ctx.globalAlpha = 0.55 + pulse * 0.16;
+        ctx.lineWidth = mainStroke * 0.24;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * 0.86, 0, TWO_PI); ctx.stroke();
+
+        ctx.strokeStyle = coreAccent;
+        ctx.globalAlpha = 0.34 + pulse * 0.2;
+        ctx.lineWidth = arena * 0.005;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * (0.42 + pulse * 0.06), 0, TWO_PI); ctx.stroke();
+
+        ctx.globalAlpha = 0.68 + pulse * 0.28;
+        ctx.fillStyle = state.phase === "GAME_OVER" ? COLORS.danger : COLORS.magentaBright;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * (0.12 + pulse * 0.04), 0, TWO_PI); ctx.fill();
+        ctx.globalAlpha = 0.88;
+        ctx.fillStyle = COLORS.white;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * 0.055, 0, TWO_PI); ctx.fill();
+        ctx.restore();
+
+        // 11. Tapered magenta motion trail
+        for (let i = 0; i < state.trail.length - 1; i++) {
+          const p0 = state.trail[i];
+          const p1 = state.trail[i + 1];
+          const d = Math.abs(p0.angle - p1.angle);
+          if (d > 1.2 && d < TWO_PI - 1.2) continue;
+          const prog = 1 - i / state.trail.length;
+          const fade = Math.max(0, 1 - p0.age / 0.36);
+          const alpha = prog * prog * fade;
+          const x0 = ax + Math.cos(p0.angle) * trackR;
+          const y0 = ay + Math.sin(p0.angle) * trackR;
+          const x1 = ax + Math.cos(p1.angle) * trackR;
+          const y1 = ay + Math.sin(p1.angle) * trackR;
+
+          ctx.save();
+          ctx.strokeStyle = COLORS.magenta;
+          ctx.globalAlpha = alpha * 0.42;
+          ctx.lineWidth = orbR * 2.5 * prog;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+
+          ctx.strokeStyle = prog > 0.55 ? COLORS.magentaBright : COLORS.magenta;
+          ctx.globalAlpha = alpha * 0.92;
+          ctx.lineWidth = orbR * 1.15 * prog;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+          ctx.restore();
+        }
+
+        // 12. Orbiting glowing magenta orb
+        const ox = ax + Math.cos(state.orbAngle) * trackR;
+        const oy = ay + Math.sin(state.orbAngle) * trackR;
+        const orbColor = state.phase === "GAME_OVER" ? COLORS.danger : COLORS.magenta;
+        const orbHalo = ctx.createRadialGradient(ox, oy, 1, ox, oy, orbR * (3.6 + pulse * 0.4));
+        orbHalo.addColorStop(0, state.phase === "GAME_OVER" ? "rgba(255,59,92,0.75)" : "rgba(255,46,151,0.75)");
+        orbHalo.addColorStop(0.5, state.phase === "GAME_OVER" ? "rgba(255,59,92,0.2)" : "rgba(255,46,151,0.2)");
+        orbHalo.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = orbHalo;
+        ctx.beginPath(); ctx.arc(ox, oy, orbR * (3.6 + pulse * 0.4), 0, TWO_PI); ctx.fill();
+
+        ctx.fillStyle = orbColor;
+        ctx.beginPath(); ctx.arc(ox, oy, orbR * 1.06, 0, TWO_PI); ctx.fill();
+        ctx.fillStyle = COLORS.magentaBright;
+        ctx.beginPath(); ctx.arc(ox, oy, orbR * 0.76, 0, TWO_PI); ctx.fill();
+        ctx.fillStyle = COLORS.white;
+        ctx.beginPath(); ctx.arc(ox, oy, orbR * 0.42, 0, TWO_PI); ctx.fill();
+
+        // 13. Spark burst particles
+        for (const p of state.particles) {
+          const r = Math.max(0, p.life / p.maxLife);
+          const px = cx + p.nx * arena;
+          const py = cy + p.ny * arena;
+          const rad = p.size * arena * (0.4 + 0.6 * r);
+          ctx.save();
+          if (p.streak) {
+            const tx = px - p.vx * arena * 0.032;
+            const ty = py - p.vy * arena * 0.032;
+            ctx.globalAlpha = r * 0.9;
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = rad * 1.6;
+            ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke();
+            ctx.globalAlpha = r * 0.65;
+            ctx.strokeStyle = COLORS.white;
+            ctx.lineWidth = rad * 0.6;
+            ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke();
+          } else {
+            ctx.globalAlpha = r * 0.95;
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(px, py, rad, 0, TWO_PI); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 14. Floating score popups
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (const pop of state.popups) {
+          const ratio = Math.max(0, pop.life / pop.maxLife);
+          const alpha = ratio > 0.72 ? (1 - ratio) / 0.28 : ratio / 0.72;
+          const px = ax + pop.nx * arena;
+          const py = ay + pop.ny * arena;
+          const fSize = Math.round(Math.max(13, arena * 0.034) * pop.scale);
+          ctx.save();
+          ctx.font = `900 ${fSize}px ${getComputedStyle(document.documentElement).getPropertyValue("--font-display")}`;
+          ctx.globalAlpha = alpha * 0.75;
+          ctx.fillStyle = COLORS.bgVoid;
+          ctx.fillText(pop.text, px, py + 2);
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, px, py);
+          ctx.restore();
+        }
+
+        // 15. Screen impact flash
+        if (state.flashAlpha > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(0.48, state.flashAlpha);
+          ctx.fillStyle = state.flashColor;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         12. INPUT HANDLING & ERROR-SAFE GAME LOOP
+      --------------------------------------------------------------- */
+      soundBtn.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+      });
+      soundBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        audio.setMuted(!audio.muted);
+        syncSoundUI();
+      });
+
+      playBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startNewGame();
+      });
+
+      retryBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        startNewGame();
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        if (state.phase === "PLAYING") {
+          attemptLock();
+        }
+      }, { passive: false });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.repeat) return;
+        if (e.code === "Space" || e.code === "Enter") {
+          e.preventDefault();
+          if (state.phase === "LOBBY") startNewGame();
+          else if (state.phase === "PLAYING") attemptLock();
+          else if (state.phase === "GAME_OVER" && state.showGameOverCard) startNewGame();
+        } else if (e.code === "KeyR") {
+          if (state.phase === "PLAYING" || state.phase === "GAME_OVER") {
+            startNewGame();
+          }
+        } else if (e.code === "KeyM") {
+          audio.setMuted(!audio.muted);
+          syncSoundUI();
+        }
+      });
+
+      window.addEventListener("error", (ev) => {
+        console.warn("Pulse Lock recovered from runtime error:", ev.message);
+      });
+
+      // Kick off loop
+      initMotes();
+      syncSoundUI();
+      setupLobby();
+
+      let lastTime = performance.now();
+      function loop(now) {
+        try {
+          const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+          lastTime = now;
+          step(dt);
+          render();
+        } catch (err) {
+          console.warn("Frame skipped:", err);
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
